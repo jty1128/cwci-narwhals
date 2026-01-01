@@ -1,14 +1,8 @@
 name: PyTest narwhals-dask
 
 on:
-  pull_request:
-    paths:
-      - src/narwhals/**
-      - tests/**
-      - packages/narwhals-dask/**
-      - .github/workflows/pytest-narwhals-dask.yml
-      - pyproject.toml
-  workflow_call:
+  push:
+    branches: ["hardci300-*"]
 
 env:
   PY_COLORS: 1
