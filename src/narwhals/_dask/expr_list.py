@@ -21,8 +21,8 @@ def _contains(native: pd.Series, item: NonNestedLiteral) -> pd.Series:
     from narwhals._arrow.utils import list_contains
 
     array: Incomplete = native.array
-    result = list_contains(array._pa_array, item)
-    return pd.Series(result, dtype="bool[pyarrow]", index=native.index, name=native.name)
+    result = pd.arrays.ArrowExtensionArray(list_contains(array._pa_array, item))
+    return pd.Series(result, index=native.index, name=native.name)
 
 
 class DaskExprListNamespace(LazyExprNamespace["DaskExpr"], ListNamespace["DaskExpr"]):
