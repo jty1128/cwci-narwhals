@@ -564,20 +564,26 @@ def list_agg(
 
 
 def list_contains(array: ChunkedArrayAny, item: NonNestedLiteral) -> ChunkedArrayAny:
-    # A running count of matches over the flat values, read off at each list's bounds,
-    # stays linear (a group-by per list would need sorting).
-    lit_: Incomplete = lit
+    """Whether each list holds `item`, or a null element if `item` is None.
+
+    A running count of matches over the flattened values grows within a list iff the
+    list holds a match. That keeps this linear, where a group-by per list would sort.
+    """
     arr = array.combine_chunks()
-    lengths = pc.list_value_length(arr).fill_null(lit_(0)).cast(pa.int64())
-    ends = pc.cumulative_sum(lengths)
+
+    # Each list's bounds in the flattened values. Null lists get null bounds, which
+    # `take` below turns into a null result.
+    lengths = pc.list_value_length(arr)
+    ends = pc.cumulative_sum(lengths, skip_nulls=True)
     starts = pc.subtract(ends, lengths)
+
     values = pc.list_flatten(arr)
-    hits = pc.is_null(values) if item is None else pc.equal(values, lit_(item))
-    matches = pc.cumulative_sum(hits.fill_null(lit_(False)).cast(pa.int64()))
+    hits = pc.is_null(values) if item is None else pc.equal(values, lit(item))
+    # `running[i]` counts the matches before flattened position `i`.
+    matches = pc.cumulative_sum(hits.fill_null(False).cast(pa.int64()))
     running = pa.concat_arrays([pa.array([0], pa.int64()), matches])
-    found = pc.greater(pc.subtract(running.take(ends), running.take(starts)), lit_(0))
-    null_list = lit_(None, type=pa.bool_())
-    return pa.chunked_array([pc.if_else(pc.is_null(arr), null_list, found)])
+
+    return pa.chunked_array([pc.greater(running.take(ends), running.take(starts))])
 
 
 def sortable(array: ChunkedArrayAny, /) -> ChunkedArrayAny:
