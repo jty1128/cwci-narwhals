@@ -33,7 +33,7 @@ if TYPE_CHECKING:
     )
     from narwhals._duration import IntervalUnit
     from narwhals.dtypes import DType
-    from narwhals.typing import IntoDType, PythonLiteral
+    from narwhals.typing import IntoDType, NonNestedLiteral, PythonLiteral
 
     # NOTE: stubs don't allow for `ChunkedArray[StructArray]`
     # Intended to represent the `.chunks` property storing `list[pa.StructArray]`
@@ -561,6 +561,23 @@ def list_agg(
             )
         ]
     )
+
+
+def list_contains(array: ChunkedArrayAny, item: NonNestedLiteral) -> ChunkedArrayAny:
+    # A running count of matches over the flat values, read off at each list's bounds,
+    # stays linear (a group-by per list would need sorting).
+    lit_: Incomplete = lit
+    arr = array.combine_chunks()
+    lengths = pc.list_value_length(arr).fill_null(lit_(0)).cast(pa.int64())
+    ends = pc.cumulative_sum(lengths)
+    starts = pc.subtract(ends, lengths)
+    values = pc.list_flatten(arr)
+    hits = pc.is_null(values) if item is None else pc.equal(values, lit_(item))
+    matches = pc.cumulative_sum(hits.fill_null(lit_(False)).cast(pa.int64()))
+    running = pa.concat_arrays([pa.array([0], pa.int64()), matches])
+    found = pc.greater(pc.subtract(running.take(ends), running.take(starts)), lit_(0))
+    null_list = lit_(None, type=pa.bool_())
+    return pa.chunked_array([pc.if_else(pc.is_null(arr), null_list, found)])
 
 
 def sortable(array: ChunkedArrayAny, /) -> ChunkedArrayAny:
