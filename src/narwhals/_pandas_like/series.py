@@ -17,6 +17,7 @@ from narwhals._pandas_like.utils import (
     broadcast_series_to_index,
     get_dtype_backend,
     import_array_module,
+    is_dtype_non_pyarrow_string,
     narwhals_to_native_dtype,
     native_to_narwhals_dtype,
     object_native_to_narwhals_dtype,
@@ -325,7 +326,11 @@ class PandasLikeSeries(EagerSeries[Any]):
             version=self._version,
         )
         result = self.native.astype(pd_dtype)
-        if pd_dtype is str and result.dtype == object:
+        if (
+            pd_dtype is str
+            and not is_dtype_non_pyarrow_string(result.dtype)
+            and self.native.isna().any()
+        ):
             # NOTE: Before pandas 3, `astype(str)` renders nulls as `'None'` / `'nan'`
             # instead of keeping them null. Newer versions cast to a string dtype which
             # preserves them, so there's nothing to restore.
