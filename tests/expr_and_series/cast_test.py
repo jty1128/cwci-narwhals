@@ -63,7 +63,6 @@ SCHEMA: Mapping[str, type[NonNestedDType]] = {
 SPARK_LIKE_INCOMPATIBLE_COLUMNS = {"e", "f", "g", "h", "o", "p"}
 DUCKDB_INCOMPATIBLE_COLUMNS = {"o"}
 IBIS_INCOMPATIBLE_COLUMNS = {"o"}
-MODIN_XFAIL_COLUMNS = {"o", "k"}
 
 
 @pytest.mark.filterwarnings("ignore:casting period[M] values to int64:FutureWarning")
@@ -114,13 +113,7 @@ def test_cast(constructor: Constructor) -> None:
     ).collect_schema()
 
     for (key, ltype), rtype in zip(result.items(), cast_map.values(), strict=False):
-        if "modin_constructor" in str(constructor) and key in MODIN_XFAIL_COLUMNS:
-            # TODO(unassigned): in modin we end up with `'<U0'` dtype
-            # This block will act similarly to an xfail i.e. if we fix the issue, the
-            # assert will fail
-            assert ltype != rtype
-        else:
-            assert ltype == rtype, f"types differ for column {key}: {ltype}!={rtype}"
+        assert ltype == rtype, f"types differ for column {key}: {ltype}!={rtype}"
 
 
 def test_cast_series(
@@ -158,13 +151,7 @@ def test_cast_series(
     result = df.select(df[col_].cast(dtype) for col_, dtype in cast_map.items()).schema
 
     for (key, ltype), rtype in zip(result.items(), cast_map.values(), strict=False):
-        if "modin_constructor" in str(constructor_eager) and key in MODIN_XFAIL_COLUMNS:
-            # TODO(unassigned): in modin we end up with `'<U0'` dtype
-            # This block will act similarly to an xfail i.e. if we fix the issue, the
-            # assert will fail
-            assert ltype != rtype
-        else:
-            assert ltype == rtype, f"types differ for column {key}: {ltype}!={rtype}"
+        assert ltype == rtype, f"types differ for column {key}: {ltype}!={rtype}"
 
 
 # Backends with no half-precision (16-bit) floating point type: casting to `Float16`

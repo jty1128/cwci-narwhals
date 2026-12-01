@@ -325,11 +325,12 @@ class PandasLikeSeries(EagerSeries[Any]):
             version=self._version,
         )
         result = self.native.astype(pd_dtype)
-        if pd_dtype is str and result.dtype == object:
+        if pd_dtype is str and (result.dtype == object or result.dtype.kind == "U"):
             # NOTE: Before pandas 3, `astype(str)` renders nulls as `'None'` / `'nan'`
             # instead of keeping them null. Newer versions cast to a string dtype which
-            # preserves them, so there's nothing to restore.
-            result = result.where(self.native.notna(), None)
+            # preserves them, so there's nothing to restore. pandas usually gives an
+            # object result here, whereas Modin may give a NumPy Unicode dtype.
+            result = self.native.astype("string")
         return self._with_native(result, preserve_broadcast=True)
 
     def item(self, index: int | None = None) -> Any:
